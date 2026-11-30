@@ -2,7 +2,7 @@
 # distutils: language = c++
 
 import numpy as np
-from syri.scripts.func import *
+from kd_syri.scripts.func import *
 from igraph import *
 # from scipy.stats import *
 import pandas as pd

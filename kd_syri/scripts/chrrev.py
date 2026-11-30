@@ -8,7 +8,7 @@ if __name__=='__main__':
     args = parser.parse_args()
 
     ids = [line.strip() for line in args.seqnames.readlines()]
-    # from syri.scripts.func import readfasta, revcomp
+    # from kd_syri.scripts.func import readfasta, revcomp
     from func import readfasta, revcomp
     # from Bio.SeqIO import parse
     # from Bio.Seq import reverse_complement

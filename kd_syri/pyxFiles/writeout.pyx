@@ -2,7 +2,7 @@
 # distutils: language = c++
 
 import numpy as np
-from syri.scripts.func import *
+from kd_syri.scripts.func import *
 from collections import deque, defaultdict
 from datetime import date
 import pandas as pd
@@ -659,7 +659,7 @@ def getVCF(finname, foutname, cwdpath, prefix, sname, chr_sizes):
 
         ## Format information
         frmt = '\t'.join(['GT', '1'])
-        ## Iterate over each line from syri.out
+        ## Iterate over each line from kd_syri.out
         for line in data.itertuples(index=False):
             pos = [line[0], line[1], line[8], 'N', '<' + line[10] + '>', '.', 'PASS']
             _info = None

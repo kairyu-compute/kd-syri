@@ -2,7 +2,7 @@
 # distutils: language = c++
 
 import numpy as np
-from syri.scripts.func import readfasta, fileRemove, revcomp
+from kd_syri.scripts.func import readfasta, fileRemove, revcomp
 from igraph import *
 from collections import defaultdict
 # from scipy.stats import *
@@ -19,6 +19,11 @@ cimport cython
 np.random.seed(1)
 
 chrsnps = defaultdict(dict)
+
+
+def _init_chrsnps_worker(snps_map):
+    global chrsnps
+    chrsnps = snps_map
 
 def readSRData(cwdPath, prefix, dup = False):
     if not isinstance(dup, bool):
@@ -182,13 +187,12 @@ def getshv(args, coords, chrlink):
         else:
             fname = "snps.txt"
         with open(cwdpath + prefix + fname, "w") as fout:
-            p = Popen([sspath + " -HrTS " + delta], stdin=PIPE, stdout=fout, stderr=PIPE, shell=True)
+            p = Popen([sspath, "-HrTS", delta], stdin=PIPE, stdout=fout, stderr=PIPE)
             out = p.communicate(input=b'\n'.join([' '.join(allAlignments.iloc[i][["aStart", "aEnd", "bStart", "bEnd", "aChr", "bChr"]].astype('str').tolist()).encode() for i in range(allAlignments.shape[0])]))
-            # out = p.communicate(input=allAlignments.iloc[:][["aStart", "aEnd", "bStart", "bEnd", "aChr", "bChr"]].to_string(index=False, header=False).encode())
 
-        if out[1] != b'':
-            logger.error('Error in finding SNPs using show-snps: ' + out[1].decode())
-            sys.exit()
+        if p.returncode != 0 or out[1] != b'':
+            logger.error('Error in finding SNPs using show-snps: ' + out[1].decode('utf-8', errors='replace'))
+            sys.exit(1)
         else:
             try:
                 allsnps = pd.read_table(cwdpath + prefix + fname, header = None)
@@ -204,16 +208,21 @@ def getshv(args, coords, chrlink):
         achrs = pd.unique(allAlignments['aChr'])
         bchrs = pd.unique(allAlignments['bChr'])
 
+        chrsnps = defaultdict(dict)
         for achr in achrs:
             for bchr in bchrs:
                 chrsnps[achr][bchr] = allsnps.loc[(allsnps[10] == achr) & (allsnps[11] == bchr)]
 
-        blocklists = np.array_split(allBlocks, nc)
+        blocklists = [bl for bl in np.array_split(allBlocks, nc) if len(bl) > 0]
         with open(cwdpath + prefix + fname,'w') as fout:
-            with Pool(processes=nc) as pool:
-                out = pool.map(partial(getsnps, allAlignments=allAlignments), blocklists)
+            if nc <= 1 or len(blocklists) <= 1:
+                out = [getsnps(bl, allAlignments) for bl in blocklists]
+            else:
+                with Pool(processes=min(nc, len(blocklists)), initializer=_init_chrsnps_worker, initargs=(chrsnps,)) as pool:
+                    out = pool.map(partial(getsnps, allAlignments=allAlignments), blocklists)
             for snps in out:
                 fout.write(snps)
+        chrsnps.clear()
 
         if buff > 0:
             with open("snps.txt", "r") as fin:
@@ -278,7 +287,7 @@ def getshv(args, coords, chrlink):
                                         (coords.bEnd == row.bEnd) &
                                         (coords.aChr == row.aChr) &
                                         (coords.bChr == row.bChr), 'cigar']
-                        brks = findall("(\d+)([IDX=])?", cg.iloc[0])
+                        brks = findall(r"(\d+)([IDX=])?", cg.iloc[0])
 
                         # chech for validity of CIGAR string
                         cuts = np.unique([i[1] for i in brks])
@@ -319,7 +328,7 @@ def getshv(args, coords, chrlink):
                                         (coords.bEnd == row.bEnd) &
                                         (coords.aChr == row.aChr) &
                                         (coords.bChr == row.bChr), 'cigar']
-                        brks = findall("(\d+)([IDX=])?", cg.iloc[0])
+                        brks = findall(r"(\d+)([IDX=])?", cg.iloc[0])
 
                         # chech for validity of CIGAR string
                         cuts = np.unique([i[1] for i in brks])

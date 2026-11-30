@@ -11,12 +11,12 @@ from collections import defaultdict, namedtuple
 from itertools import product
 import sys
 from warnings import warn
-from syri import __version__
+from kd_syri import __version__
 import pandas as pd
 import numpy as np
 from collections import defaultdict, deque, Counter
-from syri.scripts.func import mergeRanges, readfasta, revcomp
-from syri.synsearchFunctions import readSAMBAM, readPAF
+from kd_syri.scripts.func import mergeRanges, readfasta, revcomp
+from kd_syri.synsearchFunctions import readSAMBAM, readPAF
 import operator
 
 try:

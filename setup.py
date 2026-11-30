@@ -1,29 +1,28 @@
-from setuptools import setup, Extension
+import glob
+from pathlib import Path
+from setuptools import Extension, setup
 import numpy
 from Cython.Build import cythonize
-# from syri import __version__
-import glob
 
-setup(name="syri",
-      # version='{}'.format(__version__),
-      description='Synteny and rearrangement identifier between whole-genome assemblies',
-      author='Manish Goel',
-      author_email='goel@mpipz.mpg.de',
-      url='https://github.com/schneebergerlab/syri',
-      license='MIT License',
-      license_files=('LICENSE',),
-      # ext_modules=cythonize([Extension('syri.synsearchFunctions', ['syri/pyxFiles/synsearchFunctions.pyx']),
-      #                        Extension('syri.inversions', ['syri/pyxFiles/inversions.pyx']),
-      #                        Extension('syri.tdfunc', ['syri/pyxFiles/tdfunc.pyx']),
-      #                        Extension('syri.findshv', ['syri/pyxFiles/findshv.pyx']),
-      #                        Extension('syri.findsv', ['syri/pyxFiles/findsv.pyx']),
-      #                        Extension('syri.writeout', ['syri/pyxFiles/writeout.pyx'])]),
-      ext_modules=cythonize([Extension(f"syri.{name.split('/')[-1].split('.')[0]}", [name])
-          for name in glob.iglob('syri/pyxFiles/*.pyx')]),
-      packages=["syri", "syri.scripts"],
-      include_dirs=[numpy.get_include()],
-      # scripts=['bin/syri', 'bin/chroder'],
-      entry_points={"console_scripts": ["syri=syri.scripts.syri:main", "chroder=syri.scripts.chroder:main"]},
-      long_description=open('README.md').read(),
+pyx_files = sorted(glob.glob("kd_syri/pyxFiles/*.pyx"))
+assert len(pyx_files) == 6, f"Expected 6 Cython .pyx sources, found {pyx_files}"
+
+ext_modules = []
+for pyx in pyx_files:
+    mod_name = f"kd_syri.{Path(pyx).stem}"
+    ext_modules.append(
+        Extension(
+            mod_name,
+            [pyx],
+            include_dirs=[numpy.get_include()],
+            define_macros=[("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION")],
+            extra_compile_args=["-O3"],
+        )
+    )
+
+setup(
+    name="kd-syri",
+    ext_modules=cythonize(ext_modules, compiler_directives={"language_level": "3"}),
+    packages=["kd_syri", "kd_syri.scripts"],
+    include_dirs=[numpy.get_include()],
 )
-

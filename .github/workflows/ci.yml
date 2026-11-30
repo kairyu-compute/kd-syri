@@ -1,0 +1,105 @@
+name: kd-syri CI
+
+on:
+  push:
+    branches:
+      - main
+      - "release/**"
+    tags:
+      - "v*"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-verify:
+    name: ${{ matrix.arch_label }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch_label: macos-arm64
+          - os: ubuntu-24.04-arm
+            arch_label: linux-arm64
+          - os: ubuntu-24.04
+            arch_label: linux-x86_64
+
+    steps:
+      - name: Checkout repository with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install system build dependencies and minimap2
+        shell: bash
+        run: |
+          if [[ "${RUNNER_OS}" == "Linux" ]]; then
+            sudo apt-get update -q
+            sudo apt-get install -q -y build-essential minimap2 zlib1g-dev libbz2-dev liblzma-dev
+          else
+            brew install minimap2
+          fi
+          minimap2 --version
+
+      - name: Build kd-syri wheels for Python 3.11, 3.12, and 3.13
+        run: |
+          uv build --python 3.12 --out-dir dist
+          uv build --python 3.11 --wheel --out-dir dist-matrix
+          uv build --python 3.13 --wheel --out-dir dist-matrix
+          ls -lh dist dist-matrix
+
+      - name: Verify wheel metadata, license notices, and isolated namespace
+        run: |
+          python3 -c '
+          import glob, zipfile
+          wheels = sorted(glob.glob("dist/*.whl") + glob.glob("dist-matrix/*.whl"))
+          assert len(wheels) == 3, f"Expected 3 wheels, got {wheels}"
+          for whl in wheels:
+              with zipfile.ZipFile(whl) as zf:
+                  names = zf.namelist()
+              assert any(n.endswith("licenses/LICENSE") for n in names), f"Missing LICENSE in {whl}"
+              assert any(n.endswith("licenses/THIRD_PARTY_NOTICES.md") for n in names), f"Missing THIRD_PARTY_NOTICES.md in {whl}"
+              assert not any(n.startswith("syri/") for n in names), f"Unexpected syri/ namespace collision in {whl}"
+              so_files = [n for n in names if n.startswith("kd_syri/") and n.endswith(".so")]
+              assert len(so_files) == 6, f"Expected 6 compiled Cython .so extensions in {whl}, got {so_files}"
+          print("Verified 3 wheels cleanly bundled with MIT LICENSE and THIRD_PARTY_NOTICES.md")
+          '
+
+      - name: Verify Python 3.11 and 3.13 wheel installs and --doctor checks
+        shell: bash
+        run: |
+          for pyver in 3.11 3.13; do
+            uv venv --python "${pyver}" ".venv-check-${pyver}"
+            uv pip install --python ".venv-check-${pyver}/bin/python" dist-matrix/kd_syri-0.1.0rc1-cp${pyver/./}-*.whl
+            ".venv-check-${pyver}/bin/kd-syri" --version
+            ".venv-check-${pyver}/bin/kd-syri" --doctor
+            rm -rf ".venv-check-${pyver}"
+          done
+
+      - name: Install kd-syri 0.1.0rc1 side-by-side with stock SyRI 1.8.2 on Python 3.12
+        shell: bash
+        run: |
+          uv venv --python 3.12 .venv-ci
+          uv pip install --python .venv-ci/bin/python \
+            cython numpy pandas scipy psutil igraph longestrunsubsequence pysam setuptools wheel
+          TMP_UP=$(mktemp -d)
+          git archive acf72ccf47beffaaeade849fd258827ef24bedf4 | tar -x -C "${TMP_UP}"
+          uv pip install --python .venv-ci/bin/python --no-build-isolation --no-deps "${TMP_UP}"
+          rm -rf "${TMP_UP}"
+          uv pip install --python .venv-ci/bin/python --no-deps dist/kd_syri-0.1.0rc1-cp312-*.whl
+          .venv-ci/bin/syri --version
+          .venv-ci/bin/kd-syri --version
+          .venv-ci/bin/kd-syri --doctor
+
+      - name: Run differential parity suite vs stock SyRI 1.8.2
+        run: |
+          .venv-ci/bin/python tests/ci_kd_syri_parity.py \
+            --stock-syri .venv-ci/bin/syri \
+            --kd-syri .venv-ci/bin/kd-syri

@@ -2,7 +2,7 @@
 # distutils: language = c++
 
 import numpy as np
-from syri.scripts.func import *
+from kd_syri.scripts.func import *
 from igraph import Graph
 from collections import deque
 from scipy.stats import *
@@ -15,7 +15,7 @@ cimport numpy as np
 cimport cython
 np.random.seed(1)
 
-cpdef inline getOverlapWithSynBlocks(np.ndarray[np.int64_t, ndim=1] start, np.ndarray[np.int64_t, ndim=1] end, np.ndarray chrom, np.ndarray[np.int64_t, ndim=1] in_start, np.ndarray[np.int64_t, ndim=1] in_end, np.ndarray in_chrom, np.int64_t threshold, np.int64_t count, np.int64_t tUC, np.float_t tUP):
+cpdef inline getOverlapWithSynBlocks(np.ndarray[np.int64_t, ndim=1] start, np.ndarray[np.int64_t, ndim=1] end, np.ndarray chrom, np.ndarray[np.int64_t, ndim=1] in_start, np.ndarray[np.int64_t, ndim=1] in_end, np.ndarray in_chrom, np.int64_t threshold, np.int64_t count, np.int64_t tUC, double tUP):
 
     assert(len(start) == len(end) == len(chrom) ==count)
     assert(len(in_start) == len(in_end) == len(in_chrom))
@@ -59,7 +59,7 @@ cpdef inline getOverlapWithSynBlocks(np.ndarray[np.int64_t, ndim=1] start, np.nd
 
 @cython.boundscheck(False)
 @cython.wraparound(False)
-cpdef inline getmeblocks(long[:] astart, long[:] aend, long[:] bstart, long[:] bend, int threshold, long[:] aUni, long[:] bUni, long[:] status, long[:] aIndex, long[:] bIndex, aGroups, bGroups, long[:] clstrsize, float tdolp):
+cpdef inline getmeblocks(const long[:] astart, const long[:] aend, const long[:] bstart, const long[:] bend, int threshold, const long[:] aUni, const long[:] bUni, const long[:] status, const long[:] aIndex, const long[:] bIndex, aGroups, bGroups, const long[:] clstrsize, float tdolp):
     # Function take the coordinates and cluster information of all translocated blocks and identifies mutually exclusive
     #  blocks (candidates with which a given candidate cannot co-exist) by comparing the coordinates of each block to the coordinates of the member blocks in its cluster
     logger = logging.getLogger("getmeblocks")

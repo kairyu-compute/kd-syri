@@ -7,7 +7,7 @@ Created on Wed May 10 13:05:51 2017
 @author: goel
 """
 import argparse
-from syri import __version__
+from kd_syri import __version__
 
 
 def syri(args):
@@ -18,19 +18,22 @@ def syri(args):
     import sys
 
     logger = logging.getLogger("Running SyRI")
-    try:
-        os.remove("syri.log")
-    except FileNotFoundError:
-        pass
+    log_name = args.log_fin if isinstance(args.log_fin, str) else args.log_fin.name
     # Set CWD and check if it exists
     if args.dir is None:
         args.dir = os.getcwd() + os.sep
     else:
         if os.path.isdir(args.dir):
-            args.dir = args.dir + os.sep
+            args.dir = os.path.abspath(args.dir) + os.sep
         else:
             logger.error(args.dir + ' is not a valid folder. Exiting.')
-            sys.exit()
+            sys.exit(1)
+
+    target_log = args.dir + args.prefix + os.path.basename(log_name)
+    try:
+        os.remove(target_log)
+    except FileNotFoundError:
+        pass
 
     # Check prefix
     if os.sep in args.prefix:
@@ -50,7 +53,7 @@ def syri(args):
         'handlers': {
             'log_file': {
                 'class': 'logging.FileHandler',
-                'filename': args.dir + args.prefix + args.log_fin.name,
+                'filename': target_log,
                 'mode': 'a',
                 'formatter': 'log_file',
                 'level': args.log,
@@ -126,8 +129,8 @@ def syri(args):
     ###################################################################
     # Read alignments and compare lengths with genome fasta
     ###################################################################
-    from syri.synsearchFunctions import readCoords
-    from syri.scripts.func import readfasta
+    from kd_syri.synsearchFunctions import readCoords
+    from kd_syri.scripts.func import readfasta
     import numpy as np
 
     # chrlink is a dict with query genome ID as key and matching reference genome as values
@@ -210,7 +213,7 @@ def syri(args):
     ###################################################################
     # Identify structural rearrangements
     ###################################################################
-    from syri.synsearchFunctions import startSyri
+    from kd_syri.synsearchFunctions import startSyri
     if not args.nosr:
         startSyri(args, coords[["aStart", "aEnd", "bStart", "bEnd", "aLen", "bLen", "iden", "aDir", "bDir", "aChr", "bChr"]])
 
@@ -229,7 +232,7 @@ def syri(args):
             if args.prefix+file not in listDir:
                 logger.error(file + " is not present in the directory. Exiting")
                 sys.exit()
-        from syri.findsv import readSRData, getSV, addsvseq, getNotAligned
+        from kd_syri.findsv import readSRData, getSV, addsvseq, getNotAligned
         if args.ref is None or args.qry is None:
             logger.error("Reference and query assembly fasta files are required for SV identification.")
             sys.exit()
@@ -244,7 +247,7 @@ def syri(args):
     # Identify snps/indels
     ###################################################################
     logger.info("Finding SNPs and small indels")
-    from syri.findshv import getshv
+    from kd_syri.findshv import getshv
     if not args.nosnp:
         if not args.cigar:
             if args.delta is None:
@@ -257,7 +260,7 @@ def syri(args):
     ###################################################################
     logger.info("Combining outputs")
     if not args.novcf:
-        from syri.writeout import getTSV, getVCF, getsum
+        from kd_syri.writeout import getTSV, getVCF, getsum
         listDir = os.listdir(args.dir)
         files = ["synOut.txt", "invOut.txt", "TLOut.txt", "invTLOut.txt", "dupOut.txt", "invDupOut.txt", "ctxOut.txt", 'sv.txt', 'notAligned.txt', 'snps.txt']
         logger.info('Generating table output')
@@ -269,7 +272,7 @@ def syri(args):
         getVCF("syri.out", "syri.vcf", args.dir, args.prefix, args.sname, achr_ref_length)
         getsum("syri.out", "syri.summary", args.dir, args.prefix)
 
-    from syri.scripts.func import fileRemove
+    from kd_syri.scripts.func import fileRemove
     if not args.keep:
         for fin in ["synOut.txt", "invOut.txt", "TLOut.txt", "invTLOut.txt", "dupOut.txt", "invDupOut.txt", "ctxOut.txt", "sv.txt", "notAligned.txt", "snps.txt"]:
             fileRemove(args.dir + args.prefix + fin)
@@ -320,7 +323,7 @@ def main():
     shvargs.add_argument('--hdrseq', dest="hdrseq", help="Output highly-diverged regions (HDRs) sequence.", action='store_true', default=False)
     shvargs.add_argument('--maxsize', dest="maxs", help="Max size for printing sequence of large SVs (insertions, deletions and HDRs). Only affect printing (.out/.vcf file) and not the selection. SVs larger than this value would be printed as symbolic SVs. For no cut-off use -1.", type=int, default=-1)
     optional.add_argument("--log", dest="log", help="log level", type=str, default="INFO", choices=["DEBUG", "INFO", "WARN"])
-    optional.add_argument("--lf", dest="log_fin", help="Name of log file", type=argparse.FileType("w"), default="syri.log")
+    optional.add_argument("--lf", dest="log_fin", help="Name of log file", type=str, default="syri.log")
     optional.add_argument('--version', action='version', version='{version}'.format(version=__version__))
     parser._action_groups.append(optional)
 

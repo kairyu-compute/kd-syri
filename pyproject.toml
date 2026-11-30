@@ -1,35 +1,32 @@
 [build-system]
-requires = ["setuptools", "numpy", "Cython"]
+requires = ["setuptools>=77.0.3", "numpy>=1.26", "Cython>=3.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "syri"
-# project homepage: https://github.com/schneebergerlab/syri
+name = "kd-syri"
 authors = [
-    {name = "Manish Goel", email="goel@mpipz.mpg.de"},
+    {name = "Manish Goel", email = "goel@mpipz.mpg.de"},
 ]
-description = "Synteny and rearrangement identifier between whole-genome assemblies"
+description = "Kairyu-DNA AiredaleSyn: Apple Silicon ARM64 and RAM-aware synteny and structural rearrangement identifier (SyRI 1.8.2 derivative)"
 readme = "README.md"
-# Limit python version as pysam is not available for higher python versions
-requires-python = ">=3.9"
-keywords = ["Structural Variation", "SV", "Pangenomics", "Bioinformatics"]
-license = {text = "MIT"}
+requires-python = ">=3.11"
+keywords = ["Structural Variation", "Synteny", "Comparative Genomics", "Bioinformatics"]
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 dependencies = [
-	"Cython",
-	"numpy",
-	"pandas",
-	"scipy",
-	"psutil",
-	"igraph",
-	"longestrunsubsequence",
-	'pysam',
+    "numpy>=1.26",
+    "pandas>=2.0",
+    "scipy>=1.11",
+    "psutil>=5.9",
+    "igraph>=0.11",
+    "longestrunsubsequence>=1.0",
+    "pysam>=0.22",
 ]
 dynamic = ["version"]
 
-
 [project.scripts]
-syri = "syri.scripts.syri:main"
-chroder = "syri.scripts.chroder:main"
+kd-syri = "kd_syri.scripts.kd_cli:main"
+kd-chroder = "kd_syri.scripts.chroder:main"
 
 [tool.setuptools.dynamic]
-version = {attr = "syri.__version__"}
+version = {attr = "kd_syri.__version__"}

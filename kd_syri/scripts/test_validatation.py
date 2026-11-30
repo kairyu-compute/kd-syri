@@ -1,4 +1,4 @@
-from syri.scripts.func import revcomp, readfasta
+from kd_syri.scripts.func import revcomp, readfasta
 
 def test_ins_coord():
     '''

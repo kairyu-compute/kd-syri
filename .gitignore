@@ -1,0 +1,13 @@
+build/
+dist/
+dist-matrix/
+*.egg-info/
+__pycache__/
+*.pyc
+*.so
+*.pyd
+kd_syri/pyxFiles/*.cpp
+kd_syri/pyxFiles/*.c
+.venv*
+.pytest_cache/
+syri.log

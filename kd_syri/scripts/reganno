@@ -3,7 +3,7 @@
 """
 Created on Tue Jun 12 14:17:12 2018
 
-script to find the annotation of a region from syri's output
+script to find the annotation of a region from kd_syri's output
 
 @author: goel
 """
@@ -113,7 +113,7 @@ def plotref(refidx, syrireg1, syrireg2, varpos, figout, bw=100000):
     from matplotlib import pyplot as plt
     from matplotlib.patches import Rectangle
     from matplotlib.collections import PatchCollection
-    from syri.scripts.func import readfaidxbed, mergeRanges
+    from kd_syri.scripts.func import readfaidxbed, mergeRanges
     import pybedtools as bt # TODO: remove this dependency
     from collections import deque, defaultdict
     import numpy as np

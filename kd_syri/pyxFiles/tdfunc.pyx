@@ -6,13 +6,13 @@ import numpy as np
 from collections import deque
 import logging
 import time
-from syri.scripts.func import unlist, getValues, intersect
+from kd_syri.scripts.func import unlist, getValues, intersect
 from multiprocessing import Pool
 from functools import partial
 from gc import collect
 import sys
 
-from syri.pyxFiles.function cimport getOverlapWithSynBlocks, getmeblocks
+from kd_syri.pyxFiles.function cimport getOverlapWithSynBlocks, getmeblocks
 from libcpp.set cimport set as cpp_set
 from cython.operator cimport dereference as deref, preincrement as inc
 from libcpp.map cimport map as cpp_map
@@ -102,7 +102,7 @@ class transGroups:
 
 @cython.boundscheck(False)
 @cython.wraparound(False)
-cdef inline getmeblocks2(unsigned long[:] ast, unsigned long[:] aen, unsigned long[:] bst, unsigned long[:] ben, cpp_vec[long] amem, cpp_vec[long] bmem, int i, int threshold, int meclass, float tdolp):
+cdef inline getmeblocks2(const unsigned long[:] ast, const unsigned long[:] aen, const unsigned long[:] bst, const unsigned long[:] ben, cpp_vec[long] amem, cpp_vec[long] bmem, int i, int threshold, int meclass, float tdolp):
     cdef:
         unsigned short int[:]                   meb, meb_a, meb_b
         Py_ssize_t                              index
@@ -547,8 +547,14 @@ def getCTX(coords, cwdPath, uniChromo, threshold, bRT, prefix, tUC, tUP, nCores,
 
     nCorestemp = nCores if nCores < 2 else 2
 
-    with Pool(processes = nCorestemp) as pool:
-        blks = pool.starmap(partial(getBlocks, annoCoords=annoCoords, threshold=threshold, tUC=tUC, tUP=tUP, tdgl=tdgl), [[orderedBlocks, 0], [invertedBlocks, 1]])
+    if nCorestemp <= 1 or len(orderedBlocks) == 0 or len(invertedBlocks) == 0:
+        blks = [
+            getBlocks(orderedBlocks, 0, annoCoords=annoCoords, threshold=threshold, tUC=tUC, tUP=tUP, tdgl=tdgl),
+            getBlocks(invertedBlocks, 1, annoCoords=annoCoords, threshold=threshold, tUC=tUC, tUP=tUP, tdgl=tdgl),
+        ]
+    else:
+        with Pool(processes = nCorestemp) as pool:
+            blks = pool.starmap(partial(getBlocks, annoCoords=annoCoords, threshold=threshold, tUC=tUC, tUP=tUP, tdgl=tdgl), [[orderedBlocks, 0], [invertedBlocks, 1]])
 
     transBlocks = blks[0]
     invTransBlocks = blks[1]
@@ -666,15 +672,32 @@ def getCTX(coords, cwdPath, uniChromo, threshold, bRT, prefix, tUC, tUP, nCores,
 
     logger.debug("Finding best subset of clusters")
 
-    with Pool(processes=nCores) as pool:
-        clusterSolutions = pool.map(partial(getBestClusterSubset,
-                                            transBlocksData=ctxBlocksData,
-                                            tdolp=tdolp,
-                                            chromo='CTX',
-                                            bRT=bRT,
-                                            aGroups=aGroups,
-                                            bGroups=bGroups,
-                                            threshold=threshold), ctxCluster)
+    if len(ctxCluster) == 0:
+        clusterSolutions = []
+    elif nCores <= 1 or len(ctxCluster) <= 1:
+        clusterSolutions = [
+            getBestClusterSubset(
+                cl,
+                transBlocksData=ctxBlocksData,
+                tdolp=tdolp,
+                chromo='CTX',
+                bRT=bRT,
+                aGroups=aGroups,
+                bGroups=bGroups,
+                threshold=threshold,
+            )
+            for cl in ctxCluster
+        ]
+    else:
+        with Pool(processes=min(nCores, len(ctxCluster))) as pool:
+            clusterSolutions = pool.map(partial(getBestClusterSubset,
+                                                transBlocksData=ctxBlocksData,
+                                                tdolp=tdolp,
+                                                chromo='CTX',
+                                                bRT=bRT,
+                                                aGroups=aGroups,
+                                                bGroups=bGroups,
+                                                threshold=threshold), ctxCluster)
 
     clusterSolutionBlocks = [i[1] for i in clusterSolutions if i != None]
 

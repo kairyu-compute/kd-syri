@@ -1,0 +1,6 @@
+include LICENSE
+include THIRD_PARTY_NOTICES.md
+include README.md
+recursive-include kd_syri/pyxFiles *.pyx *.pxd __init__.py
+prune kd_syri/pyxFiles/__pycache__
+global-exclude *.cpp *.c *.so *.pyc

@@ -4,7 +4,7 @@
 
 import numpy as np
 
-from syri.scripts.func import *
+from kd_syri.scripts.func import *
 import sys
 from collections import deque, defaultdict
 # from scipy.stats import *
@@ -19,7 +19,7 @@ import psutil
 from cython.operator cimport dereference as deref, preincrement as inc
 from libcpp.map cimport map as cpp_map
 from libcpp.deque cimport deque as cpp_deq
-from syri.pyxFiles.function cimport getmeblocks, getOverlapWithSynBlocks
+from kd_syri.pyxFiles.function cimport getmeblocks, getOverlapWithSynBlocks
 cimport numpy as np
 cimport cython
 
@@ -504,10 +504,13 @@ def startSyri(args, coords):
 
     uniChromo = list(np.unique(coords.aChr))
     logger.info('Analysing chromosomes: {}'.format(uniChromo))
-    # Identify intra-chromosomal events (synteny, inversions, intra-trans, intra-dup) for each chromosome as a separate
-    # process in parallel
-    with Pool(processes = nCores) as pool:
-        p = pool.map(partial(syri,threshold=threshold,coords=coords, cwdPath= cwdPath, bRT = bRT, prefix = prefix, tUC=tUC, tUP=tUP, invgl=invgl, tdgl=tdgl, tdolp=tdolp), uniChromo)
+    # Identify intra-chromosomal events (synteny, inversions, intra-trans, intra-dup)
+    # Run directly in-process when single-core or single-chromosome to avoid spawn overhead and RAM duplication.
+    if nCores <= 1 or len(uniChromo) <= 1:
+        p = [syri(chromo, threshold=threshold, coords=coords, cwdPath=cwdPath, bRT=bRT, prefix=prefix, tUC=tUC, tUP=tUP, invgl=invgl, tdgl=tdgl, tdolp=tdolp) for chromo in uniChromo]
+    else:
+        with Pool(processes=min(nCores, len(uniChromo))) as pool:
+            p = pool.map(partial(syri,threshold=threshold,coords=coords, cwdPath= cwdPath, bRT = bRT, prefix = prefix, tUC=tUC, tUP=tUP, invgl=invgl, tdgl=tdgl, tdolp=tdolp), uniChromo)
     if p != [None]*len(uniChromo):
         sys.exit()
     # for chromo in uniChromo:
@@ -518,7 +521,7 @@ def startSyri(args, coords):
     mergeOutputFiles(uniChromo,cwdPath, prefix)
 
     #Identify cross-chromosomal events in all chromosomes simultaneously
-    from syri.tdfunc import getCTX
+    from kd_syri.tdfunc import getCTX
     getCTX(coords, cwdPath, uniChromo, threshold, bRT, prefix, tUC, tUP, nCores, tdgl, tdolp)
 
     # Recalculate syntenic blocks by considering the blocks introduced by CX events
@@ -562,7 +565,7 @@ def syri(chromo, threshold, coords, cwdPath, bRT, prefix, tUC, tUP, invgl, tdgl,
     ##########################################################################
     logger.info("Identifying Inversions for chromosome " + chromo)
 
-    from syri.inversions import getInversions
+    from kd_syri.inversions import getInversions
     invertedCoordsOri, profitable, bestInvPath, invData, synInInv, badSyn = getInversions(coords,chromo, threshold, synData, tUC, tUP, invgl)
 
     ##########################################################
@@ -571,7 +574,7 @@ def syri(chromo, threshold, coords, cwdPath, bRT, prefix, tUC, tUP, invgl, tdgl,
     logger.info("Identifying translocation and duplication for chromosome " + chromo)
 
     # Import functions
-    from syri.tdfunc import blocksdata, makeTransGroupList, transBlock, getBestClusterSubset, getTransClasses, getDupGenome, getTransCluster
+    from kd_syri.tdfunc import blocksdata, makeTransGroupList, transBlock, getBestClusterSubset, getTransClasses, getDupGenome, getTransCluster
 
     chromBlocks = coords[(coords.aChr == chromo) & (coords.bChr == chromo)]
     inPlaceIndices = sorted(list(synData.index.values) + list(invData.index.values))

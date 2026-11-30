@@ -10,9 +10,9 @@ import logging
 import sys
 from collections import deque#, Counter # unused according to cython-lint
 
-from syri.scripts.func import unlist
-from syri.synsearchFunctions import apply_TS, alignmentBlock
-from syri.pyxFiles.function cimport getConnectivityGraph
+from kd_syri.scripts.func import unlist
+from kd_syri.synsearchFunctions import apply_TS, alignmentBlock
+from kd_syri.pyxFiles.function cimport getConnectivityGraph
 # unused according to cython-lint
 #from cython.operator cimport dereference as deref, preincrement as inc
 
@@ -25,7 +25,7 @@ cimport numpy as np
 np.random.seed(1)
 
 # Leon: seems to not be called anywhere?
-cpdef invPath(cpp_map[long, cpp_vec[long]] invpos, long[:, :] neighbour, float[:] profit, long[:] aStart, long[:] aEnd, long[:] bStart, long[:] bEnd, long threshold):
+cpdef invPath(cpp_map[long, cpp_vec[long]] invpos, const long[:, :] neighbour, const float[:] profit, const long[:] aStart, const long[:] aEnd, const long[:] bStart, const long[:] bEnd, long threshold):
     cdef:
         cpp_deq[long]               st, end, stb, endb, path
         long[:]                     parents
